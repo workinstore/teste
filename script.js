@@ -1,3 +1,112 @@
+/* ==========================================================================
+   AVISOS E BALÕES ESTILIZADOS (substituem alert/confirm/prompt nativos)
+   ========================================================================== */
+(function () {
+    function garantirContainerToast() {
+        let c = document.getElementById('hub-toast-container');
+        if (!c) { c = document.createElement('div'); c.id = 'hub-toast-container'; document.body.appendChild(c); }
+        return c;
+    }
+    function tipoDaMensagem(t) {
+        const s = String(t).toLowerCase();
+        if (/erro|falha|inválid|invalid|negad|🚨|❌/.test(s)) return 'erro';
+        if (/⚠️|atenção|preencha|incomplet|selecione|informe|nenhum/.test(s)) return 'aviso';
+        if (/sucesso|✅|🎯|🚀|🔄|enviad|salv|atualizad|cread|criad|copiad|aprovad|liberad/.test(s)) return 'sucesso';
+        return 'info';
+    }
+    const icones = { sucesso: '✔', erro: '✖', aviso: '!', info: 'i' };
+    window.mostrarAvisoHub = function (mensagem, tipo) {
+        const texto = mensagem == null ? '' : String(mensagem);
+        tipo = tipo || tipoDaMensagem(texto);
+        const c = garantirContainerToast();
+        const el = document.createElement('div');
+        el.className = 'hub-toast hub-toast-' + tipo;
+        el.setAttribute('role', tipo === 'erro' ? 'alert' : 'status');
+        const ic = document.createElement('span'); ic.className = 'hub-toast-icone'; ic.textContent = icones[tipo];
+        const tx = document.createElement('div'); tx.className = 'hub-toast-texto'; tx.textContent = texto;
+        const fx = document.createElement('button'); fx.type = 'button'; fx.className = 'hub-toast-fechar'; fx.innerHTML = '&times;'; fx.setAttribute('aria-label', 'Fechar');
+        el.append(ic, tx, fx);
+        c.appendChild(el);
+        requestAnimationFrame(() => el.classList.add('visivel'));
+        const fechar = () => { el.classList.remove('visivel'); setTimeout(() => el.remove(), 300); };
+        fx.onclick = fechar;
+        setTimeout(fechar, Math.min(9000, 3500 + texto.length * 40));
+    };
+    window.alert = function (m) { window.mostrarAvisoHub(m); };
+
+    function abrirDialogo({ mensagem, comCampo, valorPadrao }) {
+        return new Promise(resolve => {
+            const fundo = document.createElement('div');
+            fundo.className = 'hub-dialogo-fundo';
+            const texto = String(mensagem == null ? '' : mensagem);
+            const critico = /🚨|crític|deletar|excluir|apagar|encerr|remover/i.test(texto);
+            fundo.innerHTML = `
+                <div class="hub-dialogo ${critico ? 'hub-dialogo-critico' : ''}" role="dialog" aria-modal="true">
+                    <div class="hub-dialogo-titulo">${comCampo ? '✏️ Informação necessária' : (critico ? '⚠️ Confirmação' : '❔ Confirmação')}</div>
+                    <div class="hub-dialogo-texto"></div>
+                    ${comCampo ? '<textarea class="hub-dialogo-campo" rows="3"></textarea>' : ''}
+                    <div class="hub-dialogo-acoes">
+                        <button type="button" class="hub-btn-cancelar">Cancelar</button>
+                        <button type="button" class="hub-btn-confirmar">${comCampo ? 'Enviar' : 'Confirmar'}</button>
+                    </div>
+                </div>`;
+            fundo.querySelector('.hub-dialogo-texto').textContent = texto;
+            const campo = fundo.querySelector('.hub-dialogo-campo');
+            if (campo) campo.value = valorPadrao || '';
+            document.body.appendChild(fundo);
+            requestAnimationFrame(() => fundo.classList.add('visivel'));
+            const concluir = (valor) => {
+                document.removeEventListener('keydown', teclas);
+                fundo.classList.remove('visivel');
+                setTimeout(() => fundo.remove(), 200);
+                resolve(valor);
+            };
+            const ok = () => concluir(comCampo ? campo.value : true);
+            const cancelar = () => concluir(comCampo ? null : false);
+            function teclas(e) {
+                if (e.key === 'Escape') cancelar();
+                else if (e.key === 'Enter' && !(comCampo && e.shiftKey)) { e.preventDefault(); ok(); }
+            }
+            document.addEventListener('keydown', teclas);
+            fundo.querySelector('.hub-btn-confirmar').onclick = ok;
+            fundo.querySelector('.hub-btn-cancelar').onclick = cancelar;
+            fundo.addEventListener('click', e => { if (e.target === fundo) cancelar(); });
+            (campo || fundo.querySelector('.hub-btn-confirmar')).focus();
+        });
+    }
+    window.confirmarHub = (mensagem) => abrirDialogo({ mensagem, comCampo: false });
+    window.perguntarHub = (mensagem, valorPadrao) => abrirDialogo({ mensagem, comCampo: true, valorPadrao });
+
+    /* Balões (tooltips) estilizados para qualquer elemento com title */
+    let balao = null, alvoAtual = null;
+    function mostrarBalao(alvo) {
+        const t = alvo.getAttribute('title');
+        if (t) { alvo.dataset.hubTitle = t; alvo.removeAttribute('title'); }
+        const texto = alvo.dataset.hubTitle;
+        if (!texto) return;
+        if (!balao) { balao = document.createElement('div'); balao.className = 'hub-balao'; document.body.appendChild(balao); }
+        balao.textContent = texto;
+        balao.classList.add('visivel');
+        const r = alvo.getBoundingClientRect(), b = balao.getBoundingClientRect();
+        let top = r.top - b.height - 8, emBaixo = false;
+        if (top < 4) { top = r.bottom + 8; emBaixo = true; }
+        let left = Math.max(6, Math.min(window.innerWidth - b.width - 6, r.left + r.width / 2 - b.width / 2));
+        balao.style.top = (top + window.scrollY) + 'px';
+        balao.style.left = (left + window.scrollX) + 'px';
+        balao.classList.toggle('embaixo', emBaixo);
+        alvoAtual = alvo;
+    }
+    function esconderBalao() { if (balao) balao.classList.remove('visivel'); alvoAtual = null; }
+    document.addEventListener('mouseover', e => {
+        const alvo = e.target.closest && e.target.closest('[title], [data-hub-title]');
+        if (alvo && alvo !== alvoAtual) mostrarBalao(alvo);
+        else if (!alvo) esconderBalao();
+    });
+    document.addEventListener('focusin', e => { const a = e.target.closest && e.target.closest('[title], [data-hub-title]'); if (a) mostrarBalao(a); });
+    document.addEventListener('focusout', esconderBalao);
+    window.addEventListener('scroll', esconderBalao, true);
+})();
+
 // ==========================================================================
 // CONFIGURAÇÃO DO FIREBASE
 // ==========================================================================
@@ -942,8 +1051,8 @@ function removerLinhaSubcategoriaVisual(rowId) {
     renumerarOrdem(pai);
 }
 
-function removerBlocoCategoriaVisual(blocoId) {
-    if (confirm("⚠️ Deseja deletar toda essa categoria?")) {
+async function removerBlocoCategoriaVisual(blocoId) {
+    if (await confirmarHub("⚠️ Deseja deletar toda essa categoria?")) {
         const elem = document.getElementById(blocoId);
         const pai = elem ? elem.parentElement : null;
         if (elem) elem.remove();
@@ -1117,7 +1226,7 @@ const btnCancelarEdicao = document.getElementById('btn-cancelar-edicao');
 if (btnCancelarEdicao) btnCancelarEdicao.addEventListener('click', cancelarEdicaoCard);
 
 async function deletarCardDoSistema(id) {
-    if (confirm("⚠️ Deseja apagar este card?")) {
+    if (await confirmarHub("⚠️ Deseja apagar este card?")) {
         await database.ref(`cards_disponiveis/${id}`).remove();
         alert("Card excluído.");
     }
@@ -1343,7 +1452,7 @@ function renderizarConferenciaPagamentos() {
 }
 
 async function marcarPagamentoValido(uid, pedidoId, cardId) {
-    if (!confirm("Confirmar que o comprovante é VÁLIDO e liberar o patch?")) return;
+    if (!await confirmarHub("Confirmar que o comprovante é VÁLIDO e liberar o patch?")) return;
     try {
         const usuario = cacheUsuariosAdmin[uid] || {};
         const card = cacheCardsAdmin[cardId];
@@ -1373,7 +1482,7 @@ async function marcarPagamentoValido(uid, pedidoId, cardId) {
 }
 
 async function marcarPagamentoInvalido(uid, pedidoId) {
-    const motivo = prompt("Descreva o motivo da recusa (será enviado ao jogador):", "Comprovante ilegível ou valor divergente.");
+    const motivo = await perguntarHub("Descreva o motivo da recusa (será enviado ao jogador):", "Comprovante ilegível ou valor divergente.");
     if (motivo === null) return;
     try {
         const usuario = cacheUsuariosAdmin[uid] || {};
@@ -1582,7 +1691,7 @@ async function injetarCardDiretoAdmin(uid) {
 }
 
 async function removerAcessoJogo(uid, gameId) {
-    if (confirm("Deseja remover o acesso deste card da conta do jogador?")) {
+    if (await confirmarHub("Deseja remover o acesso deste card da conta do jogador?")) {
         await database.ref(`usuarios/${uid}/jogos_liberados/${gameId}`).remove();
         alert("Acesso removido!");
         inicializarPainelAdmin();
@@ -1590,7 +1699,7 @@ async function removerAcessoJogo(uid, gameId) {
 }
 
 async function excluirSolicitacaoEComprovante(uid) {
-    if (confirm("Deseja arquivar e mover este cliente para a aba de 'Clientes Cadastrados'?")) {
+    if (await confirmarHub("Deseja arquivar e mover este cliente para a aba de 'Clientes Cadastrados'?")) {
         try {
             await database.ref(`usuarios/${uid}/pedidos`).remove();
             await database.ref(`usuarios/${uid}/status_cadastro`).set("cliente_cadastrado");
@@ -1601,7 +1710,7 @@ async function excluirSolicitacaoEComprovante(uid) {
 }
 
 async function deletarUsuarioDoBancoTotal(uid, email) {
-    if (confirm(`🚨 ALERTA CRÍTICO:\nDeseja deletar totalmente a conta e registros de ${email}?`)) {
+    if (await confirmarHub(`🚨 ALERTA CRÍTICO:\nDeseja deletar totalmente a conta e registros de ${email}?`)) {
         try {
             await database.ref(`usuarios/${uid}`).remove();
             await database.ref(`mensagens/${uid}`).remove();
@@ -1614,7 +1723,7 @@ async function deletarUsuarioDoBancoTotal(uid, email) {
 const btnResetGeral = document.getElementById('btn-reset-geral-temporada');
 if (btnResetGeral) {
     btnResetGeral.addEventListener('click', async () => {
-        if (!confirm("⚠️ ATENÇÃO - FIM DA PRÉ-VENDA:\n\nDeseja arquivar todos os aprovados da temporada?")) return;
+        if (!await confirmarHub("⚠️ ATENÇÃO - FIM DA PRÉ-VENDA:\n\nDeseja arquivar todos os aprovados da temporada?")) return;
         try {
             btnResetGeral.innerText = "ARQUIVANDO TEMPORADA..."; btnResetGeral.disabled = true;
             const snapshot = await database.ref('usuarios').once('value');
@@ -1708,7 +1817,7 @@ function ouvirSugestoesAdmin() {
 }
 
 async function responderSugestao(idSugestao, uidDestino, emailDestino) {
-    const resposta = prompt("Escreva a resposta que o jogador receberá na caixa de mensagens:");
+    const resposta = await perguntarHub("Escreva a resposta que o jogador receberá na caixa de mensagens:");
     if (!resposta) return;
     try {
         await enviarMensagemInterna(uidDestino, emailDestino, "Resposta à sua sugestão", resposta);
@@ -1718,7 +1827,7 @@ async function responderSugestao(idSugestao, uidDestino, emailDestino) {
 }
 
 async function removerSugestao(id) {
-    if (confirm("Excluir esta sugestão?")) await database.ref(`sugestoes/${id}`).remove();
+    if (await confirmarHub("Excluir esta sugestão?")) await database.ref(`sugestoes/${id}`).remove();
 }
 
 // ==========================================================================
@@ -1843,7 +1952,7 @@ function caminhoMinhaMensagem(id) {
 
 async function excluirMensagemUsuario(id) {
     if (!usuarioLogadoUid || !cacheMensagensUsuario[id]) return;
-    if (!confirm("Excluir esta mensagem da sua caixa? Esta ação não pode ser desfeita.")) return;
+    if (!await confirmarHub("Excluir esta mensagem da sua caixa? Esta ação não pode ser desfeita.")) return;
     try {
         await database.ref(caminhoMinhaMensagem(id)).remove();
         if (mensagemAbertaId === id) {
@@ -1881,7 +1990,7 @@ async function limparPastaMensagens(pasta) {
     if (!usuarioLogadoUid) return;
     const ids = Object.keys(cacheMensagensUsuario).filter(id => cacheMensagensUsuario[id].pasta === pasta);
     if (!ids.length) return alert("Nenhuma mensagem nesta pasta.");
-    if (!confirm(`Excluir ${ids.length} mensagem(ns) da pasta ${pasta === 'entrada' ? 'Entrada' : 'Enviados'}?`)) return;
+    if (!await confirmarHub(`Excluir ${ids.length} mensagem(ns) da pasta ${pasta === 'entrada' ? 'Entrada' : 'Enviados'}?`)) return;
     const atualizacoes = {};
     ids.forEach(id => { atualizacoes[id] = null; });
     try {
@@ -2046,7 +2155,7 @@ if (formMsgAdmin) {
 // LOGIN / CADASTRO / PERFIL
 // ==========================================================================
 async function deslogar() {
-    if (!confirm("Deseja realmente sair do sistema?")) return;
+    if (!await confirmarHub("Deseja realmente sair do sistema?")) return;
     try { await auth.signOut(); } catch (e) { /* ignore */ }
     restaurarTelaLoginDoZero();
 }
@@ -2263,7 +2372,7 @@ const btnSolicitarExclusaoConta = document.getElementById('btn-solicitar-exclusa
 if (btnSolicitarExclusaoConta) {
     btnSolicitarExclusaoConta.addEventListener('click', async function () {
         if (!usuarioLogadoUid) return;
-        if (confirm("🚨 ATENÇÃO CRÍTICA:\nDeseja realmente solicitar o encerramento dos seus dados? Seu acesso será suspenso imediatamente.")) {
+        if (await confirmarHub("🚨 ATENÇÃO CRÍTICA:\nDeseja realmente solicitar o encerramento dos seus dados? Seu acesso será suspenso imediatamente.")) {
             try {
                 await database.ref(`usuarios/${usuarioLogadoUid}/status_cadastro`).set("solicitou_exclusao");
                 if (modalEditarPerfil) modalEditarPerfil.classList.remove('active');
@@ -2576,7 +2685,7 @@ function exportarHistoricoTemporada() {
 // Encerramento mensal: fotografa os números, arquiva os aprovados e abre o mês seguinte
 async function encerrarTemporadaMensal() {
     const idAtual = idTemporadaDeData();
-    if (!confirm(`⚠️ ENCERRAMENTO DA TEMPORADA ${nomeTemporada(idAtual).toUpperCase()}\n\nOs números serão fotografados e ficarão salvos no histórico, os aprovados serão arquivados e a temporada seguinte será aberta.\n\nConfirmar encerramento?`)) return;
+    if (!await confirmarHub(`⚠️ ENCERRAMENTO DA TEMPORADA ${nomeTemporada(idAtual).toUpperCase()}\n\nOs números serão fotografados e ficarão salvos no histórico, os aprovados serão arquivados e a temporada seguinte será aberta.\n\nConfirmar encerramento?`)) return;
     const botao = document.getElementById('btn-encerrar-temporada');
     try {
         if (botao) { botao.disabled = true; botao.innerText = "ENCERRANDO TEMPORADA..."; }
@@ -2761,7 +2870,7 @@ if (btnCancelarNovidade) btnCancelarNovidade.addEventListener('click', cancelarE
 
 async function excluirNovidade(id) {
     const n = cacheNovidades[id] || {};
-    if (!confirm(`Apagar definitivamente a novidade "${n.titulo || ''}" e todos os comentários dela?`)) return;
+    if (!await confirmarHub(`Apagar definitivamente a novidade "${n.titulo || ''}" e todos os comentários dela?`)) return;
     try {
         await database.ref(`novidades/${id}`).remove();
         await registrarEventoTemporada('novidade_excluida', { titulo: n.titulo || "" });
@@ -2775,7 +2884,7 @@ async function alternarComentariosNovidade(id) {
 }
 
 async function excluirComentarioNovidade(idNovidade, idComentario) {
-    if (!confirm("Excluir este comentário?")) return;
+    if (!await confirmarHub("Excluir este comentário?")) return;
     await database.ref(`novidades/${idNovidade}/comentarios/${idComentario}`).remove();
 }
 
