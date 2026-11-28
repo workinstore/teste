@@ -1139,17 +1139,74 @@ if (formCriarCard) {
     });
 }
 
+// ==========================================================================
+// PAGINAÇÃO GENÉRICA (5 itens por página, 3 números visíveis + setas)
+// ==========================================================================
+const ITENS_POR_PAGINA = 5;
+const paginasAtuais = {};
+function paginarLista(container, paginador, chave, filtroItem) {
+    if (!container || !paginador) return;
+    const todos = Array.from(container.children).filter(el => el.classList.contains('user-item'));
+    const visiveis = todos.filter(el => !filtroItem || filtroItem(el));
+    todos.forEach(el => { el.style.display = "none"; });
+    const vazioBusca = container.querySelector('.vazio-busca');
+    if (vazioBusca) vazioBusca.remove();
+    const total = Math.max(1, Math.ceil(visiveis.length / ITENS_POR_PAGINA));
+    let pagina = Math.min(Math.max(1, paginasAtuais[chave] || 1), total);
+    paginasAtuais[chave] = pagina;
+    visiveis.slice((pagina - 1) * ITENS_POR_PAGINA, pagina * ITENS_POR_PAGINA).forEach(el => { el.style.display = ""; });
+    if (todos.length && !visiveis.length) {
+        const p = document.createElement('p');
+        p.className = 'vazio-lista vazio-busca';
+        p.innerText = 'Nenhum resultado para a pesquisa.';
+        container.appendChild(p);
+    }
+    paginador.innerHTML = "";
+    if (total <= 1) return;
+    const irPara = (n) => { paginasAtuais[chave] = n; paginarLista(container, paginador, chave, filtroItem); };
+    const criarBotao = (rotulo, destino, ativo, titulo) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn-pagina' + (ativo ? ' ativa' : '');
+        b.innerText = rotulo;
+        if (titulo) b.title = titulo;
+        b.addEventListener('click', () => irPara(destino));
+        paginador.appendChild(b);
+    };
+    let inicio = Math.max(1, pagina - 1);
+    let fim = Math.min(total, inicio + 2);
+    inicio = Math.max(1, fim - 2);
+    if (inicio > 1) criarBotao('‹', pagina - 1, false, 'Página anterior');
+    for (let n = inicio; n <= fim; n++) criarBotao(String(n), n, n === pagina);
+    if (fim < total) criarBotao('›', pagina + 1, false, 'Próxima página');
+}
+
+let buscaCardsAdmin = "";
+function aplicarPaginacaoCards() {
+    paginarLista(listaCardsCriados, document.getElementById('paginacao-cards'), 'cards',
+        el => !buscaCardsAdmin || (el.dataset.busca || "").includes(buscaCardsAdmin));
+}
+const buscaCardsInput = document.getElementById('busca-cards-admin');
+if (buscaCardsInput) {
+    buscaCardsInput.addEventListener('input', (e) => {
+        buscaCardsAdmin = e.target.value.trim().toLowerCase();
+        paginasAtuais.cards = 1;
+        aplicarPaginacaoCards();
+    });
+}
+
 function ouvirCardsGlobaisAdmin() {
     if (!listaCardsCriados) return;
     escutar('cards_disponiveis', 'value', snapshot => {
         cacheCardsAdmin = snapshot.val() || {};
         listaCardsCriados.innerHTML = "";
         const cards = snapshot.val();
-        if (!cards) { listaCardsCriados.innerHTML = `<p class="vazio-lista">Nenhum card cadastrado.</p>`; return; }
+        if (!cards) { listaCardsCriados.innerHTML = `<p class="vazio-lista">Nenhum card cadastrado.</p>`; aplicarPaginacaoCards(); return; }
         Object.keys(cards).forEach(id => {
             const div = document.createElement('div');
             div.className = 'user-item';
             div.style.borderLeft = "3px solid #00ff66";
+            div.dataset.busca = `${cards[id].titulo || ""} ${cards[id].preco || ""}`.toLowerCase();
             div.innerHTML = `
                 <div style="display:flex; gap:10px; align-items:center;">
                     <img src="${escapar(cards[id].capa_url)}" style="width:40px; height:50px; object-fit:cover; border-radius:4px;">
@@ -1168,6 +1225,7 @@ function ouvirCardsGlobaisAdmin() {
             `;
             listaCardsCriados.appendChild(div);
         });
+        aplicarPaginacaoCards();
     });
 }
 
@@ -1177,6 +1235,12 @@ function carregarCardParaEdicao(id) {
         if (!card) return;
         abrirAbaAdmin('cards');
         document.getElementById('card-id-edicao').value = id;
+        setTimeout(() => {
+            const alvo = document.getElementById('titulo-form-card') || document.getElementById('form-criar-card');
+            if (alvo) alvo.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            const campo = document.getElementById('card-titulo');
+            if (campo) campo.focus({ preventScroll: true });
+        }, 50);
         document.getElementById('card-titulo').value = card.titulo;
         document.getElementById('card-capa').value = card.capa_url;
         document.getElementById('card-descricao').value = card.descricao;
@@ -1522,6 +1586,7 @@ const buscaUsuariosInput = document.getElementById('busca-usuarios-admin');
 if (buscaUsuariosInput) {
     buscaUsuariosInput.addEventListener('input', (e) => {
         buscaUsuariosAdmin = e.target.value.trim().toLowerCase();
+        paginasAtuais.usuarios = 1;
         inicializarPainelAdmin();
     });
 }
@@ -1536,7 +1601,7 @@ function inicializarPainelAdmin() {
             listaUsuariosAdmin.innerHTML = "";
             const users = snapshot.val();
             cacheUsuariosAdmin = users || {};
-            if (!users) { listaUsuariosAdmin.innerHTML = `<p class="vazio-lista">Nenhum usuário.</p>`; return; }
+            if (!users) { listaUsuariosAdmin.innerHTML = `<p class="vazio-lista">Nenhum usuário.</p>`; paginarLista(listaUsuariosAdmin, document.getElementById('paginacao-usuarios'), 'usuarios'); return; }
 
             let contagemFiltrados = 0;
 
@@ -1659,6 +1724,7 @@ function inicializarPainelAdmin() {
             if (contagemFiltrados === 0) {
                 listaUsuariosAdmin.innerHTML = `<p class="vazio-lista">Nenhum jogador ou pedido nesta aba.</p>`;
             }
+            paginarLista(listaUsuariosAdmin, document.getElementById('paginacao-usuarios'), 'usuarios');
         });
     });
 }
@@ -2621,6 +2687,7 @@ function renderizarPainelTemporadas() {
                     <p style="font-size:0.75rem; color:#8899a6;">Encerrada em ${formatarData(f.encerrada_em)}</p>` : ""}
                 </div>
                 <button class="btn-visualizar-comprovante" onclick="abrirDetalheTemporada('${id}')">📚 Ver histórico completo</button>
+                ${encerrada ? "" : `<button class="btn-visualizar-comprovante btn-encerrar-temporada-item" onclick="encerrarTemporadaMensal('${id}')">🗓️ Encerrar temporada</button>`}
             </div>`;
     }).join("") : `<p class="vazio-lista">Nenhuma temporada registrada ainda.</p>`;
 }
@@ -2683,8 +2750,12 @@ function exportarHistoricoTemporada() {
 }
 
 // Encerramento mensal: fotografa os números, arquiva os aprovados e abre o mês seguinte
-async function encerrarTemporadaMensal() {
-    const idAtual = idTemporadaDeData();
+async function encerrarTemporadaMensal(idEscolhido) {
+    const idMesCorrente = idTemporadaDeData();
+    if (typeof idEscolhido === "string" && idEscolhido && idEscolhido !== idMesCorrente) {
+        return encerrarTemporadaAntiga(idEscolhido);
+    }
+    const idAtual = idMesCorrente;
     if (!await confirmarHub(`⚠️ ENCERRAMENTO DA TEMPORADA ${nomeTemporada(idAtual).toUpperCase()}\n\nOs números serão fotografados e ficarão salvos no histórico, os aprovados serão arquivados e a temporada seguinte será aberta.\n\nConfirmar encerramento?`)) return;
     const botao = document.getElementById('btn-encerrar-temporada');
     try {
@@ -2739,6 +2810,26 @@ async function encerrarTemporadaMensal() {
         alert("Erro ao encerrar a temporada: " + erro.message);
     } finally {
         if (botao) { botao.disabled = false; botao.innerText = "🗓️ ENCERRAR TEMPORADA DO MÊS"; }
+    }
+}
+
+// Encerra uma temporada de mês anterior que ficou em aberto (sem mexer nos jogadores atuais)
+async function encerrarTemporadaAntiga(id) {
+    if (!await confirmarHub(`⚠️ ENCERRAR A TEMPORADA ${nomeTemporada(id).toUpperCase()}?\n\nEla será marcada como encerrada e seus registros continuarão guardados no histórico. Os jogadores e a temporada atual não serão alterados.`)) return;
+    try {
+        const t = cacheTemporadas[id] || {};
+        const agora = Date.now();
+        await database.ref(`temporadas/${id}/fechamento`).update({
+            registros: Object.keys(t.eventos || {}).length,
+            encerrada_em: agora,
+            encerrada_manualmente: true
+        });
+        await database.ref(`temporadas/${id}/info`).update({
+            id, nome: nomeTemporada(id), status: "encerrada", encerrada_em: agora
+        });
+        alert(`🗂️ Temporada ${nomeTemporada(id)} encerrada!`);
+    } catch (erro) {
+        alert("Erro ao encerrar a temporada: " + erro.message);
     }
 }
 

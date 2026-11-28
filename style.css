@@ -1447,3 +1447,12 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
     width: 10px; height: 10px; background: #121824; border-right: 1px solid #00ff66; border-bottom: 1px solid #00ff66;
 }
 .hub-balao.embaixo::after { bottom: auto; top: -6px; border: none; border-left: 1px solid #00ff66; border-top: 1px solid #00ff66; }
+
+/* ===== Paginação (cards e usuários) ===== */
+.paginacao-hub { display:flex; justify-content:center; align-items:center; gap:6px; margin:14px 0 4px; flex-wrap:wrap; }
+.paginacao-hub:empty { display:none; }
+.btn-pagina { min-width:36px; height:36px; padding:0 10px; border-radius:6px; border:1px solid #24334c; background:#141b26; color:#c9d4e0; font-weight:bold; cursor:pointer; transition:all .15s ease; }
+.btn-pagina:hover { border-color:#00ff66; color:#00ff66; }
+.btn-pagina.ativa { background:#00ff66; border-color:#00ff66; color:#0b0f14; cursor:default; }
+.btn-encerrar-temporada-item { margin-top:8px; background:#3d1c1c !important; border-color:#ff3333 !important; color:#ff5555 !important; }
+.btn-encerrar-temporada-item:hover { background:#ff3333 !important; color:#fff !important; }
