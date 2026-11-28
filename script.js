@@ -3140,3 +3140,121 @@ const btnEncerrarTemporada = document.getElementById('btn-encerrar-temporada');
 if (btnEncerrarTemporada) btnEncerrarTemporada.addEventListener('click', encerrarTemporadaMensal);
 const btnExportarTemporada = document.getElementById('btn-exportar-temporada');
 if (btnExportarTemporada) btnExportarTemporada.addEventListener('click', exportarHistoricoTemporada);
+
+
+// ==========================================================================
+// CAPA DO CARD: UPLOAD DE ARQUIVO (GIF animado preservado)
+// ==========================================================================
+(function () {
+    const btn = document.getElementById('btn-escolher-capa-card');
+    const input = document.getElementById('input-capa-card');
+    const campo = document.getElementById('card-capa');
+    const status = document.getElementById('status-capa-card');
+    if (!btn || !input || !campo) return;
+    btn.addEventListener('click', () => input.click());
+    input.addEventListener('change', async () => {
+        const arquivo = input.files && input.files[0];
+        input.value = "";
+        if (!arquivo) return;
+        try {
+            let base64;
+            const ehGif = arquivo.type === 'image/gif' || /\.gif$/i.test(arquivo.name);
+            if (ehGif) {
+                if (arquivo.size > 3 * 1024 * 1024) throw new Error("GIF muito grande (limite 3MB).");
+                base64 = await new Promise((res, rej) => {
+                    const l = new FileReader();
+                    l.onload = () => res(l.result);
+                    l.onerror = () => rej(new Error("Falha ao carregar o arquivo."));
+                    l.readAsDataURL(arquivo);
+                });
+            } else {
+                base64 = await converterImagemParaBase64(arquivo, 900, false);
+            }
+            campo.value = base64;
+            if (status) status.textContent = "✅ Capa carregada: " + arquivo.name + (ehGif ? " (GIF animado)" : "");
+        } catch (e) {
+            if (status) status.textContent = "⚠️ " + e.message;
+        }
+    });
+})();
+
+// ==========================================================================
+// PROTEÇÃO DO SITE: atalhos, botão direito, cópia/seleção e links no rodapé
+// Tudo liberado apenas para o administrador.
+// ==========================================================================
+(function () {
+    let ehAdmin = false;
+    const body = document.body;
+    const aplicar = () => body.classList.toggle('modo-protegido', !ehAdmin);
+    aplicar();
+    try {
+        auth.onAuthStateChanged(u => { ehAdmin = !!(u && u.email === EMAIL_ADMIN); aplicar(); });
+    } catch (e) { /* ignore */ }
+
+    const campoEditavel = el => !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"]'));
+    const areaPermitida = el => !!(el && el.closest && el.closest('input, textarea, select, [contenteditable="true"], .permitir-copia'));
+
+    // Botão direito
+    document.addEventListener('contextmenu', e => { if (!ehAdmin) e.preventDefault(); }, true);
+
+    // Atalhos do navegador
+    document.addEventListener('keydown', e => {
+        if (ehAdmin) return;
+        const k = (e.key || '').toLowerCase();
+        const fn = /^f\d{1,2}$/.test(k);
+        const mod = e.ctrlKey || e.metaKey || e.altKey;
+        if (fn || k === 'contextmenu') { e.preventDefault(); e.stopPropagation(); return; }
+        if (!mod) return;
+        // Dentro de campos de texto, permite apenas edição básica
+        if (campoEditavel(e.target) && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey &&
+            ['c', 'v', 'x', 'a', 'z', 'y', 'backspace', 'delete', 'arrowleft', 'arrowright', 'home', 'end'].includes(k)) return;
+        e.preventDefault(); e.stopPropagation();
+    }, true);
+
+    // Cópia, recorte e seleção
+    ['copy', 'cut'].forEach(ev => document.addEventListener(ev, e => {
+        if (!ehAdmin && !areaPermitida(e.target)) e.preventDefault();
+    }, true));
+    document.addEventListener('selectstart', e => {
+        if (!ehAdmin && !areaPermitida(e.target)) e.preventDefault();
+    }, true);
+    document.addEventListener('dragstart', e => {
+        if (!ehAdmin && !campoEditavel(e.target)) e.preventDefault();
+    }, true);
+
+    // Esconde URLs dos links (barra de status no rodapé do navegador)
+    const esconderHref = a => {
+        if (!a || !a.hasAttribute('href')) return;
+        const href = a.getAttribute('href');
+        if (!href || href.startsWith('#') || href.startsWith('data:') || href.startsWith('blob:')) return;
+        a.dataset.hrefProtegido = href;
+        a.removeAttribute('href');
+        a.style.cursor = 'pointer';
+        a.setAttribute('role', a.getAttribute('role') || 'link');
+        if (!a.hasAttribute('tabindex')) a.setAttribute('tabindex', '0');
+    };
+    ['mouseover', 'focusin', 'touchstart'].forEach(ev => document.addEventListener(ev, e => {
+        if (ehAdmin) return;
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (a) esconderHref(a);
+    }, true));
+    const abrir = (a, e) => {
+        const href = a.dataset.hrefProtegido;
+        if (!href) return;
+        e.preventDefault();
+        if (a.hasAttribute('download')) {
+            a.setAttribute('href', href); a.click(); a.removeAttribute('href'); return;
+        }
+        if (a.target === '_blank') window.open(href, '_blank', 'noopener');
+        else window.location.href = href;
+    };
+    document.addEventListener('click', e => {
+        const a = e.target.closest && e.target.closest('a[data-href-protegido]');
+        if (a && !a.hasAttribute('href')) abrir(a, e);
+    }, true);
+    document.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        const a = e.target.closest && e.target.closest('a[data-href-protegido]');
+        if (a && !a.hasAttribute('href')) abrir(a, e);
+    });
+})();

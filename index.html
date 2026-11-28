@@ -349,7 +349,12 @@
                 <form id="form-criar-card">
                     <input type="hidden" id="card-id-edicao" value="">
                     <input type="text" id="card-titulo" placeholder="Título do Jogo" required>
-                    <input type="url" id="card-capa" placeholder="URL da Imagem da Capa" required>
+                    <input type="text" id="card-capa" placeholder="URL da Imagem da Capa (JPG, PNG, WEBP ou GIF)" required>
+                    <div style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
+                        <button type="button" id="btn-escolher-capa-card" class="btn-download-dinamico" style="margin:0; flex:1;">🖼️ Subir capa do computador (aceita GIF animado)</button>
+                        <input type="file" id="input-capa-card" accept="image/*,image/gif,.gif" style="display:none;">
+                    </div>
+                    <p id="status-capa-card" class="mini-status" style="text-align:left;">Cole uma URL ou envie um arquivo. GIFs mantêm a animação (limite 3MB).</p>
                     <textarea id="card-descricao" placeholder="Descrição/Informações do Jogo" rows="3" required></textarea>
 
                     <h4>Comercialização do Patch</h4>

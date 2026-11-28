@@ -1456,3 +1456,16 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 .btn-pagina.ativa { background:#00ff66; border-color:#00ff66; color:#0b0f14; cursor:default; }
 .btn-encerrar-temporada-item { margin-top:8px; background:#3d1c1c !important; border-color:#ff3333 !important; color:#ff5555 !important; }
 .btn-encerrar-temporada-item:hover { background:#ff3333 !important; color:#fff !important; }
+
+
+/* ===== Proteção de conteúdo (usuários comuns) ===== */
+body.modo-protegido, body.modo-protegido * {
+    -webkit-user-select: none; -moz-user-select: none; user-select: none;
+    -webkit-touch-callout: none;
+}
+body.modo-protegido input, body.modo-protegido textarea, body.modo-protegido select,
+body.modo-protegido [contenteditable="true"], body.modo-protegido .permitir-copia,
+body.modo-protegido .permitir-copia * {
+    -webkit-user-select: text; -moz-user-select: text; user-select: text;
+}
+body.modo-protegido img { -webkit-user-drag: none; }
